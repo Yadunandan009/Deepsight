@@ -33,10 +33,10 @@ for k in ids:
         rows.append((k, R[key]))
 fig, ax = plt.subplots(figsize=(COL2, 2.7))
 w = 0.19
-SRC = (("truth", "ground-truth poses (floor)", "#bbbbbb", None),
-       ("dr", "dead reckoning (SLAM-free)", SERIES[2], None),
-       ("filtered", "primary filter (SLAM fused)", SERIES[1], None),
-       ("slam_trust", "trust-SLAM counterfactual, after the closure", SERIES[3], "after_closure"))
+SRC = (("truth", "true position", "#bbbbbb", None),
+       ("dr", "dead reckoning", SERIES[2], None),
+       ("filtered", "SLAM fused", SERIES[1], None),
+       ("slam_trust", "SLAM trusted alone, after the closure", SERIES[3], "after_closure"))
 for j, (src, lab, col, part) in enumerate(SRC):
     xs, ys = [], []
     for i, (k, r) in enumerate(rows):
@@ -53,7 +53,7 @@ for j, (src, lab, col, part) in enumerate(SRC):
 ax.set_yscale("log")
 ax.set_ylim(0.04, 80)
 ax.set_xticks(range(len(rows)))
-ax.set_xticklabels([k.replace("slamref_s", "stock\nseed ").replace("L0_s", "L0 stage 1\nseed ")
+ax.set_xticklabels([k.replace("slamref_s", "stock\nunit ").replace("L0_s", "stock (paired)\nunit ")
                     for k, _ in rows], fontsize=6.5)
 ax.set_ylabel("reconstruction RMS to the CAD (m)")
 # above the axes: inside, the tallest bars' labels ran into it

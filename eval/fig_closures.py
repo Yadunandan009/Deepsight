@@ -157,7 +157,7 @@ def plot(D):
            ls=(0, (3, 3)), zorder=1)
     a.add_patch(plt.Rectangle((-2.6, -2.6), 5.2, 5.2, fc="black", ec="black",
                               zorder=2))
-    a.text(0, -5.2, "structure", ha="center", va="top", fontsize=6.5)
+    a.text(0, -5.2, "jacket", ha="center", va="top", fontsize=6.5)
     a.plot([0], [-20.0], marker="^", ms=4.2, color="black", ls="", zorder=3)
     a.text(1.8, -20.2, "start", fontsize=6.5, va="center")
     a.annotate("", xy=(21.5, 20.5), xytext=(21.5, 14.5),
@@ -200,8 +200,8 @@ def plot(D):
     a.set_aspect("equal")
     a.set_xticks([-20, -10, 0, 10, 20])
     a.set_yticks([-20, -10, 0, 10, 20])
-    a.set_xlabel("east of structure axis (m)")
-    a.set_ylabel("north of structure axis (m)")
+    a.set_xlabel("east of the jacket's axis (m)")
+    a.set_ylabel("north of the jacket's axis (m)")
     a.text(0.03, 0.965, "(a)", transform=a.transAxes, va="top", fontsize=8.5,
            fontweight="bold")
 
@@ -209,7 +209,7 @@ def plot(D):
     for lo, hi in ((75, 105), (-105, -75), (165, 195), (-195, -165)):
         b.axhspan(lo, hi, color="#e4e4e4", lw=0, zorder=0)
     b.axvline(3.0, color="black", lw=0.5, ls=(0, (4, 3)), zorder=1)
-    STY = {"benign": ("o", BLUE, BLUE, "benign"),
+    STY = {"benign": ("o", BLUE, BLUE, "correct"),
            "face-aliased": ("s", ORANGE, ORANGE, "wrong-face"),
            "other-large": ("D", GREY, "none", "other large")}
     for cls, (mk, col, mfc, lab) in STY.items():
@@ -225,7 +225,7 @@ def plot(D):
     b.xaxis.set_major_locator(FixedLocator([1, 10]))
     b.set_xticklabels(["1", "10"])
     b.set_xlabel("size of the correction (m)")
-    b.set_ylabel("turn about the structure's axis (°)")
+    b.set_ylabel("turn about the jacket's axis (°)")
     b.text(2.8, -192, "3 m", fontsize=6.5, ha="right", va="bottom")
     b.text(0.58, 125, "symmetry windows ±15°", fontsize=6.5, va="center")
     b.text(27.5, 66, "four\nclosures", fontsize=6.5, ha="center", va="top")
@@ -264,10 +264,10 @@ def plot(D):
     p1.plot(C["t_dr"], C["b_dr"], color=BLUE, ls="--", lw=0.9,
             label="dead reckoning", zorder=2)
     p1.plot(*break_at_wrap(C["t_slam"], C["b_slam"]), color=ORANGE, ls="-",
-            lw=0.9, label="SLAM, alignment held", zorder=3)
+            lw=0.9, label="SLAM trusted alone", zorder=3)
     p1.axvline(tc, color="black", lw=0.5, zorder=1)
     p1.axhline(0, color="black", lw=0.3, zorder=0)
-    p1.set_ylabel("bearing error about\nstructure axis (°)")
+    p1.set_ylabel("bearing error about\nthe jacket's axis (°)")
     p1.set_ylim(-190, 190)
     p1.set_yticks([-180, -90, 0, 90, 180])
     p1.legend(loc="upper left", frameon=False, handlelength=1.6,

@@ -60,7 +60,7 @@ ax.plot(cy, cx, "+", c="#555", ms=6)
 ax.text(cy + 0.8, cx + 0.8, "structure axis", fontsize=6, color="#555")
 T = D["truth"]; ax.plot(T[:, 2], T[:, 1], c="k", lw=0.9, label="truth")
 DR = D["dr"]; ax.plot(DR[:, 2], DR[:, 1], c=SERIES[0], lw=0.8, ls="--", label="dead reckoning")
-F = D["filt"]; ax.plot(F[:, 2], F[:, 1], c=SERIES[1], lw=0.9, label="fused filter")
+F = D["filt"]; ax.plot(F[:, 2], F[:, 1], c=SERIES[1], lw=0.9, label="SLAM fused")
 step = np.hypot(*np.diff(raw, axis=0).T)
 kj = int(np.argmax(step))                 # the closure: the largest step in the window
 col = SERIES[3] if len(SERIES) > 3 else "m"
@@ -71,7 +71,7 @@ ax.annotate("", xy=(raw[kj + 1, 1], raw[kj + 1, 0]), xytext=(raw[kj, 1], raw[kj,
 ax.text(raw[kj, 1] + 1.0, raw[kj, 0] + 1.2, "wrong-face closure, 758 s:\nSLAM jumps 33 m, +180\u00b0", fontsize=6)
 B = D["bridge"]; tb = B[:, 0] - t0
 rel = tb > TC
-ax.scatter(B[rel, 2], B[rel, 1], s=1.2, c="#b2182b", label="published after re-lock", zorder=3)
+ax.scatter(B[rel, 2], B[rel, 1], s=1.2, c="#b2182b", label="published after re-aligning", zorder=3)
 ax.set_xlabel("east (m)"); ax.set_ylabel("north (m)")
 ax.set_aspect("equal")
 ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=2, fontsize=5.5, frameon=False)
@@ -83,7 +83,7 @@ tbs, btr = ser[FID + "_tb"], ser[FID + "_btr"]
 for gap in ja["bridge_gaps"]:
     ax2.axvspan(gap["gap_start"], gap["gap_start"] + gap["gap_len"], color="#eeeeea", lw=0)
 ax2.scatter(tbs, btr, s=0.8, c="#b2182b", label="published SLAM pose")
-ax2.plot(g, ef, c=SERIES[1], lw=1.0, label="fused filter")
+ax2.plot(g, ef, c=SERIES[1], lw=1.0, label="SLAM fused")
 ax2.plot(g, ed, c=SERIES[0], lw=1.0, ls="--", label="dead reckoning")
 ax2.axhline(5.0, c="#555", lw=0.6, ls=":")
 ax2.text(g[-1], 5.1, "5 m gate", ha="right", va="bottom", fontsize=6, color="#555")

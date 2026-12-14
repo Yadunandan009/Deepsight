@@ -72,9 +72,9 @@ for ax, (arm, _) in zip(axes, ARMS):
     ax.tick_params(length=0)
     ax.grid(False)
     w = res[arm]["worst"]
-    ax.set_title("%s: worst pair %.3f" % (arm, w), fontsize=7.5)
+    ax.set_title("%s: worst pair %.2f" % ({"L0": "stock"}.get(arm, arm), w), fontsize=7.5)
 cb = fig.colorbar(im, ax=axes, fraction=0.025, pad=0.02)
-cb.set_label("pair score (1 = interchangeable)", fontsize=6.5)
+cb.set_label("pair score (1 = faces look the same)", fontsize=6.5)
 cb.ax.axhline(0.8, color="k", lw=0.8)
 cb.ax.tick_params(labelsize=6)
 save(fig, os.path.join(HERE, "figures", "fig_symmetry"))

@@ -22,9 +22,9 @@ import matplotlib.pyplot as plt
 from pubstyle import use_journal, save, COL2, SERIES
 
 use_journal()
-A = {"stock (L0, seed 1)": np.load(os.path.join(HERE, "figures", "slam_map_contam_L0s1.npz")),
-     "L5 (seed 0)": np.load(os.path.join(HERE, "figures", "slam_map_contam_L5s0.npz"))}
-STY = {"stock (L0, seed 1)": (SERIES[1], "-"), "L5 (seed 0)": (SERIES[0], "--")}
+A = {"stock, unit 1": np.load(os.path.join(HERE, "figures", "slam_map_contam_L0s1.npz")),
+     "L5, unit 0": np.load(os.path.join(HERE, "figures", "slam_map_contam_L5s0.npz"))}
+STY = {"stock, unit 1": (SERIES[1], "-"), "L5, unit 0": (SERIES[0], "--")}
 fig, axs = plt.subplots(1, 2, figsize=(COL2, 2.5), sharey=True,
                         gridspec_kw=dict(wspace=0.08, left=0.075, right=0.995, bottom=0.17, top=0.97))
 x = np.linspace(0, 3, 400)

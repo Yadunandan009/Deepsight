@@ -20,7 +20,7 @@ import matplotlib.pyplot as plt
 from pubstyle import use_journal, save, COL2
 
 SRC = os.path.join(os.path.dirname(HERE), "docs", "paper", "stonefish_screens")
-PANELS = [("jacket_above_front.png", "(a) jacket, water not rendered"),
+PANELS = [("jacket_above_front.png", "(a) the jacket, water turned off"),
           ("jacket_underwater_far.png", "(b) mid-depth, far view"),
           ("jacket_underwater_near.png", "(c) mid-depth, nearer view"),
           ("rov_at_surface.png", "(d) BlueROV2 Heavy at the surface")]

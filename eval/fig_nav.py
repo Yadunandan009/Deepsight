@@ -26,10 +26,10 @@ from pubstyle import use_journal, save, COL2, SERIES
 use_journal()
 R = json.load(open(os.path.join(HERE, "figures", "flights_summary.json")))
 S = np.load(os.path.join(HERE, "figures", "flights_series.npz"))
-PANELS = [("(a) stock, 3 DVL units (old RISE)", lambda r: r["arm"] == "slamref"),
-          ("(b) L4: hardware on faces 0 and 1 (old RISE)", lambda r: r["arm"] == "symL4"),
-          ("(c) L0 stock, stage 1", lambda r: r["arm"] == "ctlL0"),
-          ("(d) L5 every face different, stage 1", lambda r: r["arm"] == "symL5")]
+PANELS = [("(a) stock, three DVL units", lambda r: r["arm"] == "slamref"),
+          ("(b) L4", lambda r: r["arm"] == "symL4"),
+          ("(c) stock, first paired test", lambda r: r["arm"] == "ctlL0"),
+          ("(d) L5, first paired test", lambda r: r["arm"] == "symL5")]
 CSEED = {0: SERIES[0], 1: SERIES[1], 2: SERIES[2], 3: SERIES[3]}
 
 fig, axs = plt.subplots(2, 2, figsize=(COL2, 4.4), sharex=True, sharey=True,
@@ -43,7 +43,7 @@ for ax, (title, pick) in zip(axs.flat, PANELS):
         c = CSEED[r["seed"]]
         ax.plot(g, np.maximum(S[f"{k}_dr"], 0.01), color=c, lw=0.8, ls=(0, (3, 1.5)), alpha=0.9)
         ax.plot(g, np.maximum(S[f"{k}_filt"], 0.01), color=c, lw=1.2,
-                label="seed %d" % r["seed"])
+                label="unit %d" % r["seed"])
         for cl in r["closures"]:
             if cl["cls"] == "face-aliased":
                 ax.plot(cl["t"], 0.0125, marker="^", ms=6, color=c, mec="black", mew=0.5,
@@ -62,8 +62,8 @@ for ax in axs[1]:
     ax.set_xlabel("mission time (s)")
 for ax in axs[:, 0]:
     ax.set_ylabel("horizontal error (m)")
-axs[0, 1].text(1390, 5.6, "5 m bridge gate", ha="right", fontsize=6, color="#777")
-axs[0, 0].text(0.015, 0.76, "solid: primary filter; dashed: SLAM-free reference",
+axs[0, 1].text(1390, 5.6, "5 m gate", ha="right", fontsize=6, color="#777")
+axs[0, 0].text(0.015, 0.76, "solid: SLAM fused; dashed: dead reckoning",
                transform=axs[0, 0].transAxes, fontsize=5.8, color="#555", va="top")
 save(fig, os.path.join(HERE, "figures", "fig_nav"))
 print("wrote eval/figures/fig_nav.{pdf,png}")

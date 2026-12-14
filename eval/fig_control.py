@@ -28,7 +28,7 @@ H = json.load(open(os.path.join(HERE, "figures", "closures_data.json")))["events
 by = {(r["arm"], r["seed"]): r for r in R}
 
 ROWS = [("ctlL0", s) for s in (0, 1, 2)] + [("symL5", s) for s in (0, 1, 2)]
-LAB = {"ctlL0": "L0 stock", "symL5": "L5 every face different"}
+LAB = {"ctlL0": "stock", "symL5": "L5"}
 COL = {"ctlL0": SERIES[1], "symL5": SERIES[0], "symL4": SERIES[2], "slamref": SERIES[3]}
 MK = {"face-aliased": ("^", True), "benign": ("o", False), "unscorable": ("x", False),
       "other-large": ("s", True)}
@@ -53,7 +53,7 @@ for i, (arm, sd) in enumerate(ROWS):
                     mfc=c if filled else "white", mec=c, mew=1.0, ls="none", zorder=3)
             if cl["cls"] == "face-aliased":
                 ax.text(cl["t"], y + 0.22, "%+.0f°" % cl["turn"], fontsize=6, ha="center")
-    ax.text(-25, y, "seed %d" % sd, ha="right", va="center", fontsize=6.5)
+    ax.text(-25, y, "unit %d" % sd, ha="right", va="center", fontsize=6.5)
 ax.set_yticks([])
 ax.set_ylim(-1.0, 6.3)
 ax.set_xlim(-10, 1400)
@@ -63,15 +63,15 @@ for arm, y in (("ctlL0", 5.65), ("symL5", 2.65)):
             color=COL[arm], fontweight="bold")
 ax.axhline(2.95, color="#ddd", lw=0.6)
 ax.spines["left"].set_visible(False)
-ax.text(0.01, 0.99, "(a)", transform=ax.transAxes, va="top", fontsize=8)
+ax.text(0.02, 0.975, "(a)", transform=ax.transAxes, va="top", fontsize=8)
 # legend
 from matplotlib.lines import Line2D
 leg = [Line2D([], [], marker="^", ls="none", mfc="#555", mec="#555", ms=6, label="wrong-face"),
-       Line2D([], [], marker="o", ls="none", mfc="white", mec="#555", ms=5, label="benign"),
-       Line2D([], [], marker="s", ls="none", mfc="#555", mec="#555", ms=5, label="large, not a symmetry op"),
-       Line2D([], [], marker="x", ls="none", mec="#555", ms=5, label="unscorable")]
-ax.legend(handles=leg, loc="lower right", fontsize=5.8, ncol=2, columnspacing=0.8, handletextpad=0.2,
-          bbox_to_anchor=(1.0, 0.02))
+       Line2D([], [], marker="o", ls="none", mfc="white", mec="#555", ms=5, label="correct"),
+       Line2D([], [], marker="s", ls="none", mfc="#555", mec="#555", ms=5, label="other large"),
+       Line2D([], [], marker="x", ls="none", mec="#555", ms=5, label="unclassified")]
+ax.legend(handles=leg, loc="center right", fontsize=5.8, ncol=2, columnspacing=0.8, handletextpad=0.2,
+          bbox_to_anchor=(1.0, 0.445))   # in the gap between the stock and L5 rows
 
 bx = fig.add_subplot(gs[1])
 for a0, a1 in ((75, 105), (165, 195)):
@@ -80,8 +80,8 @@ for a0, a1 in ((75, 105), (165, 195)):
 bx.axvline(3.0, color="#888", lw=0.7, ls=(0, (3, 2)))
 bx.plot([e["chord"] for e in H], [e["turn"] for e in H], "o", ms=3.2, mfc="#c8c8c8", mec="#888",
         mew=0.4, ls="none", label="earlier recordings", zorder=2)
-SHOW = (("slamref", "re-measure, stock"), ("symL4", "L4 (flawed control)"),
-        ("ctlL0", "L0 stock"), ("symL5", "L5"))
+SHOW = (("slamref", "stock"), ("symL4", "L4"),
+        ("ctlL0", "stock (paired)"), ("symL5", "L5"))
 for arm, lab in SHOW:
     xs, ys = [], []
     for r in R:
@@ -99,9 +99,9 @@ bx.set_xlim(0.4, 60)
 bx.set_ylim(-195, 195)
 bx.set_yticks([-180, -90, 0, 90, 180])
 bx.set_xlabel("size of the correction (m)")
-bx.set_ylabel("turn about the structure axis (deg)")
+bx.set_ylabel("turn about the jacket's axis (°)")
 bx.legend(loc="lower left", bbox_to_anchor=(0.0, 0.0), fontsize=5.8, handletextpad=0.2,
           borderaxespad=0.1, labelspacing=0.25)
-bx.text(0.02, 0.99, "(b)", transform=bx.transAxes, va="top", fontsize=8)
+bx.text(0.03, 0.975, "(b)", transform=bx.transAxes, va="top", fontsize=8)
 save(fig, os.path.join(HERE, "figures", "fig_control"))
 print("wrote eval/figures/fig_control.{pdf,png}")

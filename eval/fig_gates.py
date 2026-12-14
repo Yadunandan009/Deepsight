@@ -25,14 +25,14 @@ R = json.load(open(os.path.join(HERE, "figures", "gate_results.json")))
 sw = [r for r in R["sweep"] if r["X"] >= 0.3]
 x = [r["X"] for r in sw]
 STY = {"size": ("size of the correction", SERIES[0], "o", (0, (4, 2))),
-       "revisit": ("revisit (dead-reckoned track)", SERIES[2], "^", (0, (1, 1.2))),
+       "revisit": ("revisit (dead-reckoning track)", SERIES[2], "^", (0, (1, 1.2))),
        "chord": ("chord length (no dead reckoning)", SERIES[1], "s", "-")}
 
 fig, axs = plt.subplots(1, 2, figsize=(COL2, 2.5), sharex=True,
                         gridspec_kw=dict(wspace=0.22, left=0.075, right=0.995,
                                          bottom=0.2, top=0.96))
 for ax, key, yl in ((axs[0], "tpr", "wrong-face closures caught (%)"),
-                    (axs[1], "fpr", "benign closures wrongly flagged (%)")):
+                    (axs[1], "fpr", "correct closures wrongly flagged (%)")):
     for g, (lab, col, mk, ls) in STY.items():
         ax.plot(x, [100 * r[g][key] for r in sw], color=col, marker=mk, ms=3.6,
                 ls=ls, lw=1.0, mec="white", mew=0.3, label=lab,
@@ -48,10 +48,10 @@ for ax, key, yl in ((axs[0], "tpr", "wrong-face closures caught (%)"),
 axs[0].text(0.31, 50, "one lap\n(0.1–0.5 m)", fontsize=6.5, ha="left", va="center",
             rotation=90)
 axs[0].axvspan(7, 18, color="#e4e4e4", lw=0, zorder=0)
-axs[0].text(30, 50, "7–18 m:\nplain checks\nfail, chord\ncheck holds", fontsize=6.5,
+axs[0].text(30, 50, "7–18 m:\nsize and\nrevisit fail;\nchord holds", fontsize=6.5,
             ha="center", va="center")
 axs[1].axvspan(22, 50, color="#e4e4e4", lw=0, zorder=0)
-axs[1].text(5.5, 55, "from about 22 m,\nhonest corrections\nare as large as\nthe jumps", fontsize=6.5,
+axs[1].text(5.5, 55, "from about 22 m,\ncorrect closures\nmove as far as\nwrong-face ones", fontsize=6.5,
             ha="center", va="center")
 axs[0].legend(loc="lower left", bbox_to_anchor=(0.115, 0.04), frameon=False,
               handlelength=2.0, labelspacing=0.4, fontsize=6.5)

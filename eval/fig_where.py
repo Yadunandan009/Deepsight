@@ -36,9 +36,11 @@ for cls in ("face-aliased", "benign"):
     z = np.array(z); x = xs[cls] + rng.uniform(-0.13, 0.13, len(z))
     ax.scatter(x, z, s=22, color=cols[cls], edgecolors="white", linewidths=0.5, zorder=3)
     ax.plot([xs[cls] - 0.25, xs[cls] + 0.25], [np.median(z)] * 2, color="k", lw=1.2, zorder=4)
-    ax.text(xs[cls] - 0.27, np.median(z), "median\n%.1f m" % np.median(z), fontsize=5.8, va="center", ha="right")
+    side = 1 if cls == "face-aliased" else -1
+    ax.text(xs[cls] + side * 0.27, np.median(z), "median\n%.1f m" % np.median(z), fontsize=5.8,
+            va="center", ha="left" if side > 0 else "right")
     print(cls, len(z), np.median(z).round(1))
-ax.set_xticks([0, 1]); ax.set_xticklabels(["wrong-face (n = 12)", "benign (n = 11)"])
+ax.set_xticks([0, 1]); ax.set_xticklabels(["wrong-face (n = 12)", "correct (n = 11)"])
 ax.set_xlim(-0.6, 1.45)
 ax.set_ylim(23, 0)
 ax.set_ylabel("true depth at the closure (m)")

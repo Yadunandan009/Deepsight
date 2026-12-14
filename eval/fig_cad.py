@@ -136,7 +136,7 @@ for k, (fi, fb, nm) in enumerate(FACES):
         ax.set_ylabel("depth below surface (m)")
     else:
         ax.set_yticklabels([])
-fig.text(0.5, 0.465, "(d) L5 seen square-on from outside each face (near half of the jacket and that face's hardware only)",
+fig.text(0.5, 0.465, "(d) L5, each face seen straight on, with only its own hardware",
          ha="center", fontsize=7.5)
 save(fig, os.path.join(HERE, "figures", "fig_cad"))
 print("wrote eval/figures/fig_cad.{pdf,png}")

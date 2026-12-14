@@ -19,15 +19,15 @@ import matplotlib.pyplot as plt
 from pubstyle import use_journal, save, COL2
 
 SRC = os.path.join(os.path.dirname(HERE), "docs", "paper", "stonefish_screens")
-PANELS = [("orbslam3_current_frame.png", "(a) current frame, tracked features"),
-          ("orbslam3_map_viewer.png", "(b) map and keyframe trajectory")]
+PANELS = [("orbslam3_current_frame.png", "(a) left camera image; green: features SLAM tracks"),
+          ("orbslam3_map_viewer.png", "(b) the SLAM map and the vehicle's path")]
 
 use_journal()
 ims = []
 for fn, _ in PANELS:
     im = Image.open(os.path.join(SRC, fn)).convert("RGB")
     if fn.startswith("orbslam3_current"):
-        im = im.crop((5, 32, im.width - 5, 537))         # drop the title bar, border and the terminal strip below
+        im = im.crop((5, 39, im.width - 5, 519))         # drop the title bar, border and the viewer's status strip
     ims.append(np.asarray(im))
 ratios = [a.shape[1] / a.shape[0] for a in ims]
 fig, axes = plt.subplots(1, 2, figsize=(COL2, COL2 / sum(ratios) + 0.35),

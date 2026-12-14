@@ -38,9 +38,9 @@ RES = os.path.join(HERE, "figures", "recon_results.json")
 CACHE = os.path.join(HERE, "figures", "recon_3d.npz")
 BAG = os.path.join(HERE, "..", "bags", "a50_slamned_seed0_20261016_160033")
 CLOSURE_T = 573.0
-SOURCES = [("truth", "true poses"), ("dr", "dead reckoning"),
-           ("filtered", "SLAM-fused filter"),
-           ("slam_trust", "trusting SLAM through\nthe wrong-face closure")]
+SOURCES = [("truth", "true position"), ("dr", "dead reckoning"),
+           ("filtered", "SLAM fused"),
+           ("slam_trust", "SLAM trusted alone")]
 N_PLOT, WIN = 22000, 10.0
 XLIM, YLIM, ZLIM = (-23, 14), (2, 36), (0, 25)       # east, north, depth (m)
 
@@ -151,9 +151,9 @@ def plot_explain():
     fig, (a, b) = plt.subplots(1, 2, figsize=(COL2, 2.7),
                                gridspec_kw=dict(wspace=0.26, left=0.08,
                                                 right=0.985, bottom=0.17, top=0.96))
-    labs = {"truth": "true poses", "dr": "dead reckoning",
-            "filtered": "SLAM-fused filter",
-            "slam_trust": "trusting SLAM through\nthe wrong-face closure"}
+    labs = {"truth": "true position", "dr": "dead reckoning",
+            "filtered": "SLAM fused",
+            "slam_trust": "SLAM trusted alone"}
     for name, _ in SOURCES:
         c, ls = sty[name]
         a.plot(Z[f"{name}_ecdf_x"], 100 * Z[f"{name}_ecdf_y"], color=c, ls=ls,
@@ -178,11 +178,11 @@ def plot_explain():
     b.set_yticklabels(["0.1", "1", "10"])
     b.set_xlabel("time into the mission (s)")
     b.set_ylabel("reconstruction error\n(RMS in 10 s windows, m)")
-    for ax, s_ in ((a, "(a)"), (b, "(b)")):
+    for ax, s_ in ((a, "(e)"), (b, "(f)")):
         ax.text(0.02, 0.96, s_, transform=ax.transAxes, fontsize=8.5,
                 fontweight="bold", va="top")
-    rows = [("true poses", "truth"), ("dead reckoning", "dr"),
-            ("SLAM-fused", "filtered"), ("trusting SLAM", "slam_trust")]
+    rows = [("true position", "truth"), ("dead reckoning", "dr"),
+            ("SLAM fused", "filtered"), ("SLAM trusted alone", "slam_trust")]
     b.text(0.05, 0.80, "within 25 cm, after the closure",
            transform=b.transAxes, fontsize=6.4, ha="left", va="top", weight="bold")
     for k, (lab, n) in enumerate(rows):
@@ -271,7 +271,7 @@ def plot_slam_map():
     fig = plt.figure(figsize=(COL2, 3.5))
     sc, w = None, 0.325
     for i, (tag, title, p, d, note) in enumerate(panels):
-        x0 = 0.005 + i * 0.333
+        x0 = 0.0 + i * 0.314
         ax = fig.add_axes([x0, 0.17, w, 0.70], projection="3d")
         ax.patch.set_visible(False)
         m = Z["mesh_xyz"]
@@ -288,10 +288,12 @@ def plot_slam_map():
         ax.view_init(elev=17, azim=-58)
         ax.set_xticks([-20, -10, 0, 10]); ax.set_yticks([10, 20, 30])
         ax.set_zticks([0, 10, 20])
+        if i < 2:
+            ax.set_zticklabels([])
         ax.tick_params(labelsize=5.8, pad=-3)
         ax.set_xlabel("east (m)", fontsize=6.5, labelpad=-5)
         ax.set_ylabel("north (m)", fontsize=6.5, labelpad=-5)
-        ax.set_zlabel("depth (m)", fontsize=6.5, labelpad=-5)
+        ax.set_zlabel("")
         for a in (ax.xaxis, ax.yaxis, ax.zaxis):
             a.pane.set_facecolor((1, 1, 1, 0)); a.pane.set_edgecolor("#bbbbbb")
             a._axinfo["grid"]["linewidth"] = 0.25
@@ -299,6 +301,7 @@ def plot_slam_map():
         fig.text(x0 + 0.01, 0.93, tag, fontsize=8.5, fontweight="bold", va="center")
         fig.text(x0 + 0.055, 0.93, title, fontsize=7.4, va="center")
         fig.text(x0 + 0.01, 0.885, note, fontsize=6.8, va="center", color="#333333")
+    fig.text(0.993, 0.55, "depth (m)", rotation=90, fontsize=6.5, ha="center", va="center")
     cax = fig.add_axes([0.30, 0.075, 0.40, 0.016])
     cb = fig.colorbar(sc, cax=cax, orientation="horizontal")
     cb.set_label("distance of a point to the CAD (m), clipped at 1 m", fontsize=7,

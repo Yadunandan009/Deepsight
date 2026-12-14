@@ -20,18 +20,18 @@ from pubstyle import use_journal, save, COL1, COL2, SERIES
 
 use_journal()
 R = json.load(open(os.path.join(HERE, "figures", "flights_summary.json")))
-NAME = {"slamref": "stock re-measure", "symL4": "L4", "ctlL0": "L0 stock", "symL5": "L5",
+NAME = {"slamref": "stock", "symL4": "L4", "ctlL0": "stock (paired)", "symL5": "L5",
         "oldbridge": "stock, earlier bridge"}
 ORDER = ["slamref", "symL4", "ctlL0", "symL5", "oldbridge"]
 rows = sorted([r for r in R if r["arm"] in NAME], key=lambda r: (ORDER.index(r["arm"]), r["seed"]))
-lab = ["%s, seed %d" % (NAME[r["arm"]], r["seed"]) for r in rows]
+lab = ["%s, unit %d" % (NAME[r["arm"]], r["seed"]) for r in rows]
 c = [SERIES[1] if r["n_aliased"] > 0 else "#9aa7b4" for r in rows]
 y = list(range(len(rows)))[::-1]
 fig, (a1, a2) = plt.subplots(1, 2, figsize=(COL2 * 0.78, 3.0), sharey=True)
 a1.barh(y, [r["filt_final"] for r in rows], color=c, height=0.7)
 a1.axvline(5.0, color="#555", lw=0.7, ls=(0, (3, 2)))
 a1.text(4.95, len(rows) - 0.35, "5 m gate", ha="right", va="center", fontsize=6, color="#555")
-a1.set_xlabel("final error of the fused filter (m)")
+a1.set_xlabel("final error, SLAM fused (m)")
 a1.set_yticks(y); a1.set_yticklabels(lab, fontsize=6.5)
 a1.set_xlim(0, 6)
 a2.barh(y, [r["final_dist_from_start"] for r in rows], color=c, height=0.7)
