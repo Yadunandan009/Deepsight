@@ -1,0 +1,125 @@
+% =====================================================================
+% Figures and tables in IEEEtran: copy-paste examples from this paper.
+% Not a document of its own: paste the pieces into your main .tex.
+% =====================================================================
+
+% ---- 1. Preamble: add these next to the other \usepackage lines -----
+\usepackage{graphicx}   % \includegraphics (the IEEE template already has it)
+\usepackage{booktabs}   % \toprule, \midrule, \bottomrule: clean table rules
+\graphicspath{{figures/}} % look for images in the figures/ folder
+
+
+% ---- 2. A figure one column wide -----------------------------------
+% fig_where.pdf is 3.0 in wide, narrower than a column (3.5 in), so it
+% sits in a column. Caption goes BELOW a figure.
+\begin{figure}[!t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig_where}
+  \caption{Depth of the vehicle at each loop closure. Nine of twelve
+    wrong-face closures happened at 20~m or deeper, at the bottom of a
+    face; ten of eleven correct ones happened between 14 and 19~m.}
+  \label{fig:where}
+\end{figure}
+
+% In the text:  ...most wrong-face closures fell near the seabed
+%               (Fig.~\ref{fig:where}).
+% LaTeX fills in the number. Never type "Figure 7" by hand.
+
+
+% ---- 3. A figure across both columns -------------------------------
+% Most of the figures are about 7 in wide: use figure* (with a star).
+% IEEEtran puts figure* at the top of a page, usually the next one.
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=\textwidth]{fig_g3_mechanism}
+  \caption{Fusing SLAM against dead reckoning, one point per mission.
+    (a)~Fused error against dead-reckoning error; below the dashed line,
+    fusing helped. (b)~Their ratio. The fused error tracks the
+    dead-reckoning error because the SLAM position is re-aligned to
+    dead reckoning every 5~s.}
+  \label{fig:g3}
+\end{figure*}
+
+
+% ---- 4. Two image files in one figure (Fig. 8) ---------------------
+% \\[4pt] starts a new line with a small gap; (a)/(b) labels are inside
+% the images already, so no subfigure package is needed.
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=0.9\textwidth]{recon_3d}\\[4pt]
+  \includegraphics[width=0.9\textwidth]{recon_explain}
+  \caption{The jacket rebuilt from the vehicle's sonar in one mission,
+    coloured by distance to the CAD model. Top: with (a)~the true
+    position, 7~cm RMS; (b)~dead reckoning, 9~cm; (c)~SLAM fused,
+    1.8~m; (d)~SLAM trusted alone, 4.5~m, where a second, rotated copy
+    of the jacket appears. Bottom: (a)~share of points within a given
+    distance of the CAD; (b)~RMS through the mission.}
+  \label{fig:recon}
+\end{figure*}
+
+
+% ---- 5. A table one column wide (Table 8) ---------------------------
+% Caption goes ABOVE a table. IEEEtran numbers tables I, II, III...
+% Column letters: l = left, c = centre, r = right; one letter per column.
+\begin{table}[!t]
+  \centering
+  \caption{Wrong-face closures accepted before the return home}
+  \label{tab:prereg}
+  \begin{tabular}{llcc}
+    \toprule
+    Structure & Heading check & Missions with one & $p$ (Holm) \\
+    \midrule
+    Symmetric (stock)  & off & 2 of 8 & reference \\
+    Symmetric (stock)  & on  & 0 of 8 & 0.23 (0.47) \\
+    Asymmetric (L5)    & off & 0 of 8 & 0.23 (0.47) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% In the text:  ...in 2 of 8 missions (Table~\ref{tab:prereg}).
+
+
+% ---- 6. A wider table across both columns (Table 11) ----------------
+% table* is to tables what figure* is to figures.
+\begin{table*}[!t]
+  \centering
+  \caption{Does fusing SLAM beat dead reckoning? Median horizontal error
+    over 24 missions, for each heading source}
+  \label{tab:g3}
+  \begin{tabular}{lcccc}
+    \toprule
+    Heading source & Dead reckoning (m) & SLAM fused (m)
+      & Missions where fusing helped & $p$ \\
+    \midrule
+    Compass (as flown)                 & 0.31 & 0.40 &  1 of 24 & --   \\
+    Tactical-grade gyroscope           & 0.29 & 0.39 &  0 of 24 & 1.00 \\
+    Low-cost gyroscope, calibrated in water & 0.67 & 0.71 &  9 of 24 & 0.77 \\
+    Low-cost gyroscope, calibrated on deck  & 8.11 & 7.75 & 15 of 24 & 0.08 \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+% A column with long text: replace its letter with p{3cm}; the text
+% then wraps inside a 3 cm wide cell.  Example:  \begin{tabular}{p{3cm}cc}
+% Table too wide even across both columns: wrap the tabular in
+%   \resizebox{\textwidth}{!}{ ... }   (shrinks the text, use sparingly)
+
+
+% ---- 7. Section 4.7, rewritten short and without jargon -------------
+% Before: 3 paragraphs, about 380 words, with stkL0/vetoL0/stkL5,
+% RETURN_HOME, Q1/Q2, mode 1, pose-jump classifier, keyframe test.
+% After: about 140 words, the same findings.
+\subsection{The heading check in flight}
+We flew 24 missions: eight on the stock jacket, eight on the stock
+jacket with the heading check switched on, and eight on the asymmetric
+jacket. Before the return home, a wrong-face closure was accepted in
+2 of 8 stock missions and in none of the others
+(Table~\ref{tab:prereg}). The difference is not significant
+($p = 0.23$): wrong-face closures were rarer than in the first study
+(2 of 8 against 9 of 20), and at that rate eight missions per group
+had only an 11\,\% chance of detecting an effect.
+
+The check itself worked. Its heading error separated the two kinds of
+closure without overlap: all 5 wrong-face closures were off by 86 to
+90\,$^\circ$, all 27 correct ones by less than 2\,$^\circ$. With the
+check on, it refused three wrong-face closures and no correct one.

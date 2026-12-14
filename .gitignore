@@ -37,3 +37,6 @@ plots/task_a_topics_*.npz
 eval/task_a_out/*.npz
 probe_l4/
 eval/figures/*.npz
+docs/paper/overleaf_figures.zip
+docs/paper/overleaf_figures/
+docs/paper/overleaf_upload/
