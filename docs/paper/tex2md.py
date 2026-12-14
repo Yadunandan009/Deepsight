@@ -1,11 +1,11 @@
-"""Convert main.tex into manuscript.md, a readable copy of the paper.
+"""Convert main.tex into "Revised manuscript (LaTeX version).md", a readable copy of the paper.
 
 Section, figure, table and citation numbers are computed the way LaTeX
 computes them (order in the source; references in order of first citation),
 so they match the compiled PDF. Figures link to eval/figures/*.png and show on
 GitHub. The same text was pasted into the manuscript Doc on claude.ai.
 
-Edit main.tex, never manuscript.md, then re-run:
+Edit main.tex, never the .md, then re-run:
     python3 docs/paper/tex2md.py
 """
 import os
@@ -14,7 +14,7 @@ import re
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "main.tex")
 BIB = os.path.join(HERE, "refs.bib")
-OUT = os.path.join(HERE, "manuscript.md")
+OUT = os.path.join(HERE, "Revised manuscript (LaTeX version).md")
 FIGS = "../../eval/figures/"      # relative to OUT
 
 tex = open(SRC).read()
