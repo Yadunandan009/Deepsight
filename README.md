@@ -38,6 +38,31 @@ The recorded missions (`bags/`, several GB) are not in the repository.
 
 ArduSub SITL is not used, even though the ArduPilot source is in `src/`.
 
+## The heading check (modified ORB-SLAM3)
+
+The heading check changes ORB-SLAM3 itself, so it ships as two patches in `slam_params/`, each against a fixed commit of [ORB-SLAM3-ROS2-Docker](https://github.com/suchetanrs/ORB-SLAM3-ROS2-Docker):
+
+| Patch | Applies to | What it changes |
+|---|---|---|
+| `orbslam3_heading_check.patch` | its `ORB_SLAM3` submodule at commit `2e3a130` | the check itself (`HeadingPrior.h`, `HeadingPrior.cc`) and where loop closing, tracking and relocalisation call it |
+| `orbslam3_ros2_wrapper_heading.patch` | the repository at commit `ca6054b` | feeding the vehicle's heading into SLAM, and the Docker files that build the image |
+
+From a fresh clone of ORB-SLAM3-ROS2-Docker, with `DEEPSIGHT` set to this repository's path:
+
+```bash
+git checkout ca6054b && git submodule update --init
+```
+
+```bash
+git apply "$DEEPSIGHT/slam_params/orbslam3_ros2_wrapper_heading.patch"
+```
+
+```bash
+git -C ORB_SLAM3 apply "$DEEPSIGHT/slam_params/orbslam3_heading_check.patch"
+```
+
+Then build the Docker image as that repository describes.
+
 ## Running a mission
 
 Build once from the workspace root:
