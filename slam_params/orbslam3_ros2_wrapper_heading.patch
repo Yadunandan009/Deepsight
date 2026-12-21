@@ -1,0 +1,373 @@
+diff --git a/Dockerfile b/Dockerfile
+index 3fa16bb..a1186ec 100644
+--- a/Dockerfile
++++ b/Dockerfile
+@@ -46,7 +46,7 @@ RUN cd /tmp && git clone https://github.com/opencv/opencv.git && \
+     cd opencv && \
+     git checkout 4.4.0 && mkdir build && cd build && \
+     cmake -D CMAKE_BUILD_TYPE=Release -D BUILD_EXAMPLES=OFF  -D BUILD_DOCS=OFF -D BUILD_PERF_TESTS=OFF -D BUILD_TESTS=OFF -D CMAKE_INSTALL_PREFIX=/usr/local .. && \
+-    make -j8 && make install && \
++    make -j1 && make install && \
+     cd / && rm -rf /tmp/opencv
+ 
+ # Build vscode (can be removed later for deployment)
+@@ -80,7 +80,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
+ 
+ # Add NVIDIA CUDA repo keyring (Ubuntu 22.04 repo)
+ RUN wget -q https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2204/x86_64/cuda-keyring_1.1-1_all.deb \
+- && dpkg -i cuda-keyring_1.1-1_all.deb && rm -rf cuda-keyring_1.1-1_all.deb
++    && dpkg -i cuda-keyring_1.1-1_all.deb && rm -rf cuda-keyring_1.1-1_all.deb
+ 
+ # Install CUDA Toolkit 12.2 (no driver)
+ RUN apt-get update && apt-get install -y --no-install-recommends \
+@@ -94,7 +94,7 @@ ENV CUDA_CACHE_PATH=/tmp/cuda_cache
+ COPY FastTrack/Thirdparty/Pangolin /tmp/Pangolin
+ RUN cd /tmp/Pangolin && mkdir build && cd build && \
+     cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=-std=c++14 -DCMAKE_INSTALL_PREFIX=/usr/local .. && \
+-    make -j8 && \
++    make -j1 && \
+     make install && \
+     cd / && rm -rf /tmp/Pangolin && ldconfig
+ 
+@@ -109,7 +109,7 @@ RUN if [ "$USE_CI" = "true" ]; then \
+     . /opt/ros/humble/setup.sh && cd /root/colcon_ws/ && colcon build --symlink-install; \
+     fi
+ 
+-RUN rm -rf /home/orb/ORB_SLAM3 /root/colcon_ws
++# RUN rm -rf /home/orb/ORB_SLAM3 /root/colcon_ws
+ 
+ # ===============================================================================
+ # CPU image stage (Default) (ignored if `--target nvidia_gpu` is specified)
+@@ -121,7 +121,7 @@ FROM base AS cpu
+ RUN cd /tmp && git clone https://github.com/stevenlovegrove/Pangolin && \
+     cd Pangolin && git checkout v0.9.1 && mkdir build && cd build && \
+     cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=-std=c++14 -DCMAKE_INSTALL_PREFIX=/usr/local .. && \
+-    make -j8 && \
++    make -j1 && \
+     make install && \
+     cd / && rm -rf /tmp/Pangolin && ldconfig
+ 
+@@ -136,7 +136,7 @@ RUN if [ "$USE_CI" = "true" ]; then \
+     . /opt/ros/humble/setup.sh && cd /root/colcon_ws/ && colcon build --symlink-install; \
+     fi
+ 
+-RUN rm -rf /home/orb/ORB_SLAM3 /root/colcon_ws
++# RUN rm -rf /home/orb/ORB_SLAM3 /root/colcon_ws
+ 
+ # ===============================================================================
+ # Final stage (Either CPU or NVIDIA GPU based on `--target` flag)
+diff --git a/Dockerfile.heading b/Dockerfile.heading
+new file mode 100644
+index 0000000..1ec9bde
+--- /dev/null
++++ b/Dockerfile.heading
+@@ -0,0 +1,20 @@
++# Heading-consistency check (ORB_SLAM3 HeadingPrior) on top of the image every
++# flight so far used. Only the changed files are copied in and only
++# libORB_SLAM3 and the wrapper are rebuilt, so everything else is identical to
++# orb-slam3-humble:bluerov2 -- including the saveAtlas() call in
++# orb_slam3_interface.cpp that exists only inside that image, not in this repo.
++# The stereo-imu node feeds the same check from the IMU it already subscribes
++# to (run_stereo_slam.sh with SLAM_MODE=stereo_imu).
++#
++#   docker build -f Dockerfile.heading -t orb-slam3-humble:bluerov2-heading .
++FROM orb-slam3-humble:bluerov2
++
++COPY ORB_SLAM3/CMakeLists.txt /home/orb/ORB_SLAM3/CMakeLists.txt
++COPY ORB_SLAM3/include/HeadingPrior.h ORB_SLAM3/include/LoopClosing.h /home/orb/ORB_SLAM3/include/
++COPY ORB_SLAM3/src/HeadingPrior.cc ORB_SLAM3/src/LoopClosing.cc ORB_SLAM3/src/Tracking.cc ORB_SLAM3/src/System.cc /home/orb/ORB_SLAM3/src/
++COPY orb_slam3_ros2_wrapper/src/stereo/stereo-slam-node.cpp orb_slam3_ros2_wrapper/src/stereo/stereo-slam-node.hpp /root/colcon_ws/src/orb_slam3_ros2_wrapper/src/stereo/
++COPY orb_slam3_ros2_wrapper/src/stereo-imu/stereo-imu-slam-node.cpp /root/colcon_ws/src/orb_slam3_ros2_wrapper/src/stereo-imu/
++
++RUN cd /home/orb/ORB_SLAM3/build && cmake .. -DCMAKE_BUILD_TYPE=Release && make -j2 && \
++    . /opt/ros/humble/setup.sh && cd /root/colcon_ws && \
++    colcon build --symlink-install --packages-select orb_slam3_ros2_wrapper
+diff --git a/Dockerfile.heading-vi b/Dockerfile.heading-vi
+new file mode 100644
+index 0000000..fcc68fa
+--- /dev/null
++++ b/Dockerfile.heading-vi
+@@ -0,0 +1,33 @@
++# Stereo-inertial runs: the bluerov2-heading image plus the stereo-imu node
++# feeding the heading check (HeadingPrior) from the IMU it already subscribes
++# to, Tracking.cc reading IMU.fastInit, and the wrapper surviving map merges.
++# Built ON TOP of bluerov2-heading: only those three files recompile; libORB_SLAM3 is relinked, and every other
++# executable, the stereo one included, is that image's own build.
++# Stereo-only flights keep running bluerov2-heading itself, unchanged.
++#
++# Only these three translation units and their links run, one job at a
++# time: Dockerfile.heading's full ORB-SLAM3 rebuild at make -j4 ran the 15 GB
++# host out of memory on 2026-11-15 (kernel OOM killer, desktop session lost).
++#
++#   docker build -f Dockerfile.heading-vi -t orb-slam3-humble:bluerov2-heading-vi .
++FROM orb-slam3-humble:bluerov2-heading
++
++COPY orb_slam3_ros2_wrapper/src/stereo-imu/stereo-imu-slam-node.cpp /root/colcon_ws/src/orb_slam3_ros2_wrapper/src/stereo-imu/
++# Tracking.cc: read IMU.fastInit on the File.version 1.0 settings path
++# (2026-11-15). libORB_SLAM3 is linked dynamically, so recompiling this one
++# file and relinking the library is all it takes; nothing else rebuilds.
++COPY ORB_SLAM3/src/Tracking.cc /home/orb/ORB_SLAM3/src/
++
++RUN cd /home/orb/ORB_SLAM3/build && make -j1 ORB_SLAM3
++
++# orb_slam3_interface.cpp: resolve map reference poses in passes, so a map
++# merge no longer aborts the node (2026-11-16). It is the image's own copy of
++# the file (with saveAtlas) plus that fix; it lives in the shared wrapper
++# library, which every executable picks up at run time.
++COPY orb_slam3_ros2_wrapper/src/orb_slam3_interface.cpp /root/colcon_ws/src/orb_slam3_ros2_wrapper/src/
++
++RUN . /opt/ros/humble/setup.sh && cd /root/colcon_ws && \
++    MAKEFLAGS=-j1 colcon build --symlink-install --packages-select orb_slam3_ros2_wrapper \
++        --parallel-workers 1 --cmake-target orb_slam3_ros2_wrapper_common && \
++    MAKEFLAGS=-j1 colcon build --symlink-install --packages-select orb_slam3_ros2_wrapper \
++        --parallel-workers 1 --cmake-target stereo_imu
+diff --git a/orb_slam3_ros2_wrapper/include/orb_slam3_ros2_wrapper/slam_node_base.hpp b/orb_slam3_ros2_wrapper/include/orb_slam3_ros2_wrapper/slam_node_base.hpp
+index 392363c..f742027 100644
+--- a/orb_slam3_ros2_wrapper/include/orb_slam3_ros2_wrapper/slam_node_base.hpp
++++ b/orb_slam3_ros2_wrapper/include/orb_slam3_ros2_wrapper/slam_node_base.hpp
+@@ -101,6 +101,7 @@ namespace ORB_SLAM3_Wrapper
+         rclcpp::Service<std_srvs::srv::SetBool>::SharedPtr saveMapService_;
+         // ROS Timers
+         rclcpp::TimerBase::SharedPtr mapDataTimer_;
++        rclcpp::TimerBase::SharedPtr mapPointsTimer_;
+         rclcpp::CallbackGroup::SharedPtr mapDataCallbackGroup_;
+         rclcpp::CallbackGroup::SharedPtr mapPointsCallbackGroup_;
+         rclcpp::CallbackGroup::SharedPtr pointsInViewCallbackGroup_;
+diff --git a/orb_slam3_ros2_wrapper/src/orb_slam3_interface.cpp b/orb_slam3_ros2_wrapper/src/orb_slam3_interface.cpp
+index 6853dd2..a2460c2 100644
+--- a/orb_slam3_ros2_wrapper/src/orb_slam3_interface.cpp
++++ b/orb_slam3_ros2_wrapper/src/orb_slam3_interface.cpp
+@@ -44,6 +44,7 @@ namespace ORB_SLAM3_Wrapper
+         // Only shutdown if not already shut down (e.g., if shutdown was called explicitly)
+         if (mSLAM_ && !mSLAM_->isShutDown())
+         {
++            saveAtlas();
+             mSLAM_->Shutdown();
+         }
+         mSLAM_.reset();
+@@ -97,41 +98,59 @@ namespace ORB_SLAM3_Wrapper
+         //     }
+         // }
+         // std::cout << "+++++++++++++++++++++++++++++++++" << std::endl;
++        // Each map is chained to its "parent", the map holding the newest
++        // keyframe older than its own first one. A map merge moves keyframes
++        // between maps, after which a parent can come LATER in the init-KF
++        // order, and the single ordered pass this replaced threw ("The parent
++        // map pose for this map ID does not exist") and aborted the node: on
++        // 2026-11-16, replaying a50_vishake_seed0 stereo-inertial, right after
++        // a merge the heading check had accepted (resid 0.1 deg). Resolve in
++        // passes instead; a map whose parent cannot be resolved, or is
++        // itself, starts its own chain from its origin keyframe, as the
++        // first map always has. Downstream (slam_pose_bridge) aligns every
++        // map to the world independently, so it never relied on the chain.
++        auto parentOf = [this](ORB_SLAM3::Map *map) -> ORB_SLAM3::Map * {
++            for (int id = static_cast<int>(map->GetInitKFid()) - 1; id >= 0; --id)
++                if (allKFs_.count(id) > 0)
++                    return allKFs_[id]->GetMap() == map ? nullptr : allKFs_[id]->GetMap();
++            return nullptr;
++        };
++        std::vector<ORB_SLAM3::Map *> pending;
+         for (size_t c = 0; c < mapsList.size(); c++)
+         {
+             // std::cout << "Map ID: " << mapsList[c]->GetId() << " origin kf ID: " << mapsList[c]->GetOriginKF()->mnId << " init kf id: " << mapsList[c]->GetInitKFid() << " max kf id: " << mapsList[c]->GetMaxKFid() << std::endl;
+-            if (c == 0)
+-            {
+-                auto poseWithoutOffset = se3ToAffine(mapsList[c]->GetOriginKF()->GetPose());
++            if (c == 0 || parentOf(mapsList[c]) == nullptr)
+                 // transform from map_orb -> camera
+-                mapReferencePoses_[mapsList[c]] = poseWithoutOffset;
+-            }
++                mapReferencePoses_[mapsList[c]] = se3ToAffine(mapsList[c]->GetOriginKF()->GetPose());
+             else
++                pending.push_back(mapsList[c]);
++        }
++        bool progress = true;
++        while (!pending.empty() && progress)
++        {
++            progress = false;
++            for (auto it = pending.begin(); it != pending.end();)
+             {
+-                bool parentMapFound = false;
+-                int parentMapID = mapsList[c]->GetInitKFid() - 1;
+-                while (!parentMapFound)
+-                {
+-                    if (parentMapID < 0)
+-                    {
+-                        throw std::runtime_error("The init KF id - 1 is lesser than 0. This should not happen");
+-                    }
+-                    if (allKFs_.count(parentMapID) > 0)
+-                    {
+-                        parentMapFound = true;
+-                        break;
+-                    }
+-                    parentMapID -= 1;
+-                }
+-                if (mapReferencePoses_.count(allKFs_[parentMapID]->GetMap()) == 0)
++                ORB_SLAM3::Map *parent = parentOf(*it);
++                if (mapReferencePoses_.count(parent) == 0)
+                 {
+-                    throw std::runtime_error("The parent map pose for this map ID does not exist. This should not happen.");
++                    ++it;
++                    continue;
+                 }
+-                auto parentMapORBPose = allKFs_[parentMapID]->GetPose();
++                int parentKF = static_cast<int>((*it)->GetInitKFid()) - 1;
++                while (allKFs_.count(parentKF) == 0)
++                    --parentKF;
+                 // transform from map_orb -> camera
+-                mapReferencePoses_[mapsList[c]] = transformPoseWithReference<Eigen::Affine3f>(mapReferencePoses_[allKFs_[parentMapID]->GetMap()], parentMapORBPose);
++                mapReferencePoses_[*it] = transformPoseWithReference<Eigen::Affine3f>(mapReferencePoses_[parent], allKFs_[parentKF]->GetPose());
++                it = pending.erase(it);
++                progress = true;
+             }
+         }
++        for (auto *map : pending)
++        {
++            std::cerr << "map " << map->GetId() << ": parent chain unresolvable after a merge, starting its own chain" << std::endl;
++            mapReferencePoses_[map] = se3ToAffine(map->GetOriginKF()->GetPose());
++        }
+         // used for reset map service. To contonue tracking where it was left off. 
+         for (auto& overridenRefPoses : mapReferencePosesOverrides_)
+         {
+diff --git a/orb_slam3_ros2_wrapper/src/slam_node_base.cpp b/orb_slam3_ros2_wrapper/src/slam_node_base.cpp
+index 265a0ee..7859e81 100644
+--- a/orb_slam3_ros2_wrapper/src/slam_node_base.cpp
++++ b/orb_slam3_ros2_wrapper/src/slam_node_base.cpp
+@@ -118,8 +118,27 @@ namespace ORB_SLAM3_Wrapper
+         this->get_parameter("do_loop_closing", do_loop_closing_);
+ 
+         // Timers
++        this->declare_parameter("publish_map_points", rclcpp::ParameterValue(false));
++        bool publish_map_points;
++        this->get_parameter("publish_map_points", publish_map_points);
++        this->declare_parameter("map_points_publish_frequency", rclcpp::ParameterValue(5000));
++        int map_points_publish_frequency;
++        this->get_parameter("map_points_publish_frequency", map_points_publish_frequency);
+         mapDataCallbackGroup_ = this->create_callback_group(rclcpp::CallbackGroupType::MutuallyExclusive);
+         mapDataTimer_ = this->create_wall_timer(std::chrono::milliseconds(map_data_publish_frequency_), std::bind(&SlamNodeBase::publishMapData, this), mapDataCallbackGroup_);
++        if (publish_map_points) {
++            mapPointsCallbackGroup_ = this->create_callback_group(rclcpp::CallbackGroupType::MutuallyExclusive);
++            mapPointsTimer_ = this->create_wall_timer(
++                std::chrono::milliseconds(map_points_publish_frequency),
++                [this]() {
++                    if (!isTracked_) return;
++                    sensor_msgs::msg::PointCloud2 mapPCL;
++                    interface_->getCurrentMapPoints(mapPCL);
++                    if (mapPCL.data.size() == 0) return;
++                    mapPointsPub_->publish(mapPCL);
++                },
++                mapPointsCallbackGroup_);
++        }
+ 
+         interface_ = std::make_shared<ORB_SLAM3_Wrapper::ORBSLAM3Interface>(strVocFile, strSettingsFile,
+                                                                             sensor, bUseViewer, do_loop_closing_, initial_pose, global_frame_, odom_frame_id_, robot_base_frame_id_);
+diff --git a/orb_slam3_ros2_wrapper/src/stereo-imu/stereo-imu-slam-node.cpp b/orb_slam3_ros2_wrapper/src/stereo-imu/stereo-imu-slam-node.cpp
+index a70c85b..b587a98 100644
+--- a/orb_slam3_ros2_wrapper/src/stereo-imu/stereo-imu-slam-node.cpp
++++ b/orb_slam3_ros2_wrapper/src/stereo-imu/stereo-imu-slam-node.cpp
+@@ -4,8 +4,10 @@
+  */
+ 
+ #include "stereo-imu-slam-node.hpp"
++#include "HeadingPrior.h"
+ 
+ #include <algorithm>
++#include <cmath>
+ #include <cv_bridge/cv_bridge.h>
+ #include <opencv2/core/core.hpp>
+ 
+@@ -57,6 +59,14 @@ namespace ORB_SLAM3_Wrapper
+ 
+     void StereoImuSlamNode::ImuCallback(const sensor_msgs::msg::Imu::SharedPtr msgImu)
+     {
++        // The same IMU is the heading sensor for the place-recognition heading
++        // check (ORB_SLAM3 HeadingPrior, enabled by Heading.Mode in the settings
++        // file), as heading_imu_topic is for the stereo node: yaw about the IMU
++        // frame's z axis (NED: positive turning right), on the images' clock.
++        const auto &q = msgImu->orientation;
++        const double yaw = std::atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z));
++        ORB_SLAM3::HeadingPrior::Get().AddYaw(stampToSec(msgImu->header.stamp), yaw);
++
+         std::lock_guard<std::mutex> lock(imuMutex_);
+         imuBuf_.push(msgImu);
+     }
+diff --git a/orb_slam3_ros2_wrapper/src/stereo/stereo-slam-node.cpp b/orb_slam3_ros2_wrapper/src/stereo/stereo-slam-node.cpp
+index b78975a..48cb2f4 100644
+--- a/orb_slam3_ros2_wrapper/src/stereo/stereo-slam-node.cpp
++++ b/orb_slam3_ros2_wrapper/src/stereo/stereo-slam-node.cpp
+@@ -4,8 +4,10 @@
+  */
+ 
+ #include "stereo-slam-node.hpp"
++#include "HeadingPrior.h"
+ 
+ #include <algorithm>
++#include <cmath>
+ #include <cv_bridge/cv_bridge.h>
+ #include <opencv2/core/core.hpp>
+ 
+@@ -28,6 +30,21 @@ namespace ORB_SLAM3_Wrapper
+         syncApproximate_ = std::make_shared<message_filters::Synchronizer<approximate_sync_policy>>(approximate_sync_policy(10), *leftSub_, *rightSub_);
+         syncApproximate_->registerCallback(&StereoSlamNode::StereoCallback, this);
+ 
++        // Heading sensor for the place-recognition heading check (ORB_SLAM3
++        // HeadingPrior, enabled by Heading.Mode in the settings file). Its own
++        // callback group so tracking does not starve it.
++        this->declare_parameter("heading_imu_topic", rclcpp::ParameterValue(std::string("")));
++        const std::string headingTopic = this->get_parameter("heading_imu_topic").as_string();
++        if (!headingTopic.empty())
++        {
++            headingCallbackGroup_ = this->create_callback_group(rclcpp::CallbackGroupType::MutuallyExclusive);
++            rclcpp::SubscriptionOptions opts;
++            opts.callback_group = headingCallbackGroup_;
++            headingSub_ = this->create_subscription<sensor_msgs::msg::Imu>(
++                headingTopic, rclcpp::QoS(1000), std::bind(&StereoSlamNode::HeadingCallback, this, std::placeholders::_1), opts);
++            RCLCPP_INFO(this->get_logger(), "Heading sensor: %s", headingTopic.c_str());
++        }
++
+         RCLCPP_INFO(this->get_logger(), "Stereo node started. Left: %s | Right: %s",
+                     this->get_parameter("left_image_topic_name").as_string().c_str(),
+                     this->get_parameter("right_image_topic_name").as_string().c_str());
+@@ -38,9 +55,19 @@ namespace ORB_SLAM3_Wrapper
+         leftSub_.reset();
+         rightSub_.reset();
+         syncApproximate_.reset();
++        headingSub_.reset();
+         RCLCPP_INFO(this->get_logger(), "Stereo node stopped.");
+     }
+ 
++    void StereoSlamNode::HeadingCallback(const sensor_msgs::msg::Imu::SharedPtr msg)
++    {
++        // yaw about the IMU frame's z axis (NED: positive turning right),
++        // stamped on the same clock as the images
++        const auto &q = msg->orientation;
++        const double yaw = std::atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z));
++        ORB_SLAM3::HeadingPrior::Get().AddYaw(stampToSec(msg->header.stamp), yaw);
++    }
++
+     void StereoSlamNode::StereoCallback(const sensor_msgs::msg::Image::SharedPtr msgLeft,
+                                         const sensor_msgs::msg::Image::SharedPtr msgRight)
+     {
+diff --git a/orb_slam3_ros2_wrapper/src/stereo/stereo-slam-node.hpp b/orb_slam3_ros2_wrapper/src/stereo/stereo-slam-node.hpp
+index cbf9878..fcda00d 100644
+--- a/orb_slam3_ros2_wrapper/src/stereo/stereo-slam-node.hpp
++++ b/orb_slam3_ros2_wrapper/src/stereo/stereo-slam-node.hpp
+@@ -7,6 +7,7 @@
+ #define STEREO_SLAM_NODE_HPP_
+ 
+ #include <sensor_msgs/msg/image.hpp>
++#include <sensor_msgs/msg/imu.hpp>
+ #include <message_filters/subscriber.h>
+ #include <message_filters/synchronizer.h>
+ #include <message_filters/sync_policies/approximate_time.h>
+@@ -32,6 +33,10 @@ namespace ORB_SLAM3_Wrapper
+         std::shared_ptr<message_filters::Subscriber<sensor_msgs::msg::Image>> leftSub_;
+         std::shared_ptr<message_filters::Subscriber<sensor_msgs::msg::Image>> rightSub_;
+         std::shared_ptr<message_filters::Synchronizer<approximate_sync_policy>> syncApproximate_;
++        // heading sensor for ORB_SLAM3::HeadingPrior; only when heading_imu_topic is set
++        void HeadingCallback(const sensor_msgs::msg::Imu::SharedPtr msg);
++        rclcpp::Subscription<sensor_msgs::msg::Imu>::SharedPtr headingSub_;
++        rclcpp::CallbackGroup::SharedPtr headingCallbackGroup_;
+     };
+ } // namespace ORB_SLAM3_Wrapper
+ 

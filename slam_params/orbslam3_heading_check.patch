@@ -1,0 +1,419 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 9b22525..722cd18 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -82,6 +82,7 @@ src/GeometricTools.cc
+ src/TwoViewReconstruction.cc
+ src/Config.cc
+ src/Settings.cc
++src/HeadingPrior.cc
+ include/System.h
+ include/Tracking.h
+ include/LocalMapping.h
+diff --git a/build.sh b/build.sh
+index 4424917..04e22b1 100755
+--- a/build.sh
++++ b/build.sh
+@@ -4,7 +4,7 @@ cd Thirdparty/DBoW2
+ mkdir build
+ cd build
+ cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=-std=c++14
+-make -j6
++make -j1
+ make install
+ 
+ cd ../../g2o 
+@@ -14,7 +14,7 @@ echo "Configuring and building Thirdparty/g2o ..."
+ mkdir build
+ cd build
+ cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=-std=c++14
+-make -j6
++make -j1
+ make install
+ 
+ cd ../../Sophus
+@@ -24,7 +24,7 @@ echo "Configuring and building Thirdparty/Sophus ..."
+ mkdir build
+ cd build
+ cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=-std=c++14
+-make -j6
++make -j1
+ make install
+ 
+ cd ../../../
+@@ -40,4 +40,4 @@ echo "Configuring and building ORB_SLAM3 ..."
+ mkdir build
+ cd build
+ cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=-std=c++14
+-make -j6
++make -j1
+diff --git a/include/HeadingPrior.h b/include/HeadingPrior.h
+new file mode 100644
+index 0000000..02d670a
+--- /dev/null
++++ b/include/HeadingPrior.h
+@@ -0,0 +1,66 @@
++/**
++* Heading-consistency check for place recognition.
++*
++* A loop closure, map merge or relocalization asserts the pose of the current
++* camera (a) relative to a stored keyframe (m). On a structure with N-fold
++* rotational symmetry a wrong match can rotate the camera about the vertical
++* by a multiple of 360/N degrees while keeping everything else plausible.
++* An external heading sensor (AHRS/IMU yaw, fed in through AddYaw) does not
++* take part in the match, so the turn it measured between t_m and t_a is an
++* independent check on the turn the match implies:
++*
++*     resid = wrap( vis_turn(a, m) - (yaw(t_a) - yaw(t_m)) )
++*
++* vis_turn is the rotation of camera a relative to camera m about the
++* vertical, with the vertical taken as a fixed direction in the camera frame
++* (DownInCamera, +y for a level, forward-looking camera). Positive is a turn
++* to the right seen from above, the same sense as a NED yaw.
++*
++* Mode 0 off (stock ORB-SLAM3), 1 log every decision but never refuse,
++* 2 refuse a match with |resid| > Threshold. With no heading sample near
++* t_a or t_m the match is accepted and logged as no_imu.
++*/
++
++#ifndef HEADINGPRIOR_H
++#define HEADINGPRIOR_H
++
++#include <mutex>
++#include <vector>
++#include <utility>
++
++#include <opencv2/core/core.hpp>
++#include "sophus/se3.hpp"
++
++namespace ORB_SLAM3
++{
++
++class HeadingPrior
++{
++public:
++    static HeadingPrior& Get();
++
++    void Configure(const cv::FileStorage &fsSettings);
++    void AddYaw(double t, double yawRad);
++    int Mode() const { return mMode; }
++
++    // True if the match may be used. Logs one [HEADING] line whenever the
++    // check is enabled.
++    bool Check(const char *kind, double ta, long unsigned int ida, const Sophus::SE3f &Twc_a,
++               double tm, long unsigned int idm, const Sophus::SE3f &Twc_m);
++
++private:
++    HeadingPrior();
++    bool Lookup(double t, double &yawDeg);
++
++    int mMode;
++    float mThreshDeg;
++    float mMaxGapS;
++    Eigen::Vector3f mDownCam;
++
++    std::mutex mMutex;
++    std::vector<std::pair<double, double> > mYaw;   // (t, unwrapped yaw, deg)
++};
++
++} // namespace ORB_SLAM3
++
++#endif // HEADINGPRIOR_H
+diff --git a/include/LoopClosing.h b/include/LoopClosing.h
+index 4cf762a..303b4a3 100644
+--- a/include/LoopClosing.h
++++ b/include/LoopClosing.h
+@@ -127,6 +127,7 @@ protected:
+ 
+     //Methods to implement the new place recognition algorithm
+     bool NewDetectCommonRegions();
++    bool HeadingCheck(const char *kind, KeyFrame *pMatchedKF, const g2o::Sim3 &gScw);
+     bool DetectAndReffineSim3FromLastKF(KeyFrame* pCurrentKF, KeyFrame* pMatchedKF, g2o::Sim3 &gScw, int &nNumProjMatches,
+                                         std::vector<MapPoint*> &vpMPs, std::vector<MapPoint*> &vpMatchedMPs);
+     bool DetectCommonRegionsFromBoW(std::vector<KeyFrame*> &vpBowCand, KeyFrame* &pMatchedKF, KeyFrame* &pLastCurrentKF, g2o::Sim3 &g2oScw,
+diff --git a/src/HeadingPrior.cc b/src/HeadingPrior.cc
+new file mode 100644
+index 0000000..e7c0ffe
+--- /dev/null
++++ b/src/HeadingPrior.cc
+@@ -0,0 +1,138 @@
++/**
++* Heading-consistency check for place recognition. See HeadingPrior.h.
++*/
++
++#include "HeadingPrior.h"
++
++#include <algorithm>
++#include <cmath>
++#include <cstdio>
++
++namespace ORB_SLAM3
++{
++
++static double WrapDeg(double a)
++{
++    a = std::fmod(a + 180.0, 360.0);
++    if(a < 0.0)
++        a += 360.0;
++    return a - 180.0;
++}
++
++HeadingPrior& HeadingPrior::Get()
++{
++    static HeadingPrior instance;
++    return instance;
++}
++
++HeadingPrior::HeadingPrior() : mMode(0), mThreshDeg(45.f), mMaxGapS(0.5f), mDownCam(0.f, 1.f, 0.f)
++{
++    mYaw.reserve(400000);
++}
++
++void HeadingPrior::Configure(const cv::FileStorage &fsSettings)
++{
++    cv::FileNode node = fsSettings["Heading.Mode"];
++    if(!node.empty())
++        mMode = static_cast<int>(node);
++    node = fsSettings["Heading.Threshold"];
++    if(!node.empty())
++        mThreshDeg = static_cast<float>(node.real());
++    node = fsSettings["Heading.MaxGap"];
++    if(!node.empty())
++        mMaxGapS = static_cast<float>(node.real());
++    node = fsSettings["Heading.DownInCamera"];
++    if(!node.empty() && node.isSeq() && node.size() == 3)
++        mDownCam = Eigen::Vector3f(static_cast<float>(node[0].real()),
++                                   static_cast<float>(node[1].real()),
++                                   static_cast<float>(node[2].real())).normalized();
++    printf("[HEADING] config mode=%d thresh=%.1f max_gap=%.2f down_cam=%.3f,%.3f,%.3f\n",
++           mMode, mThreshDeg, mMaxGapS, mDownCam(0), mDownCam(1), mDownCam(2));
++    fflush(stdout);
++}
++
++void HeadingPrior::AddYaw(double t, double yawRad)
++{
++    double deg = yawRad * 180.0 / M_PI;
++    std::unique_lock<std::mutex> lock(mMutex);
++    if(!mYaw.empty())
++    {
++        if(t <= mYaw.back().first)
++            return;
++        deg = mYaw.back().second + WrapDeg(deg - mYaw.back().second);
++    }
++    mYaw.emplace_back(t, deg);
++}
++
++bool HeadingPrior::Lookup(double t, double &yawDeg)
++{
++    std::unique_lock<std::mutex> lock(mMutex);
++    if(mYaw.empty() || t < mYaw.front().first - mMaxGapS)
++        return false;
++    auto it = std::lower_bound(mYaw.begin(), mYaw.end(), std::make_pair(t, -1e300));
++    if(it == mYaw.end())
++    {
++        // newer than the last sample: hold it if it is recent enough
++        if(t - mYaw.back().first > mMaxGapS)
++            return false;
++        yawDeg = mYaw.back().second;
++        return true;
++    }
++    if(it == mYaw.begin())
++    {
++        yawDeg = it->second;
++        return true;
++    }
++    auto prev = it - 1;
++    if(it->first - prev->first > mMaxGapS)
++        return false;
++    double w = (t - prev->first) / (it->first - prev->first);
++    yawDeg = prev->second + w * (it->second - prev->second);
++    return true;
++}
++
++bool HeadingPrior::Check(const char *kind, double ta, long unsigned int ida, const Sophus::SE3f &Twc_a,
++                         double tm, long unsigned int idm, const Sophus::SE3f &Twc_m)
++{
++    if(mMode == 0)
++        return true;
++
++    // camera a's rotation seen from camera m, and its turn about the vertical
++    Eigen::Matrix3f Rma = Twc_m.rotationMatrix().transpose() * Twc_a.rotationMatrix();
++    Eigen::Vector3f v = mDownCam;
++    Eigen::Vector3f h = Eigen::Vector3f(0.f, 0.f, 1.f) - v * v(2);   // optical axis, levelled
++    if(h.norm() < 1e-3f)
++        h = Eigen::Vector3f(1.f, 0.f, 0.f) - v * v(0);
++    h.normalize();
++    Eigen::Vector3f h2 = Rma * h;
++    h2 = (h2 - v * v.dot(h2)).normalized();
++    double vis = std::atan2(v.dot(h.cross(h2)), h.dot(h2)) * 180.0 / M_PI;
++
++    double ya, ym;
++    bool ok = Lookup(ta, ya) && Lookup(tm, ym);
++    const char *decision;
++    bool accept = true;
++    double imu = 0.0, resid = 0.0;
++    if(!ok)
++        decision = "no_imu";
++    else
++    {
++        imu = ya - ym;
++        resid = WrapDeg(vis - imu);
++        if(std::fabs(resid) <= mThreshDeg)
++            decision = "accept";
++        else if(mMode == 2)
++        {
++            decision = "veto";
++            accept = false;
++        }
++        else
++            decision = "would_veto";
++    }
++    printf("[HEADING] kind=%s t_a=%.3f t_m=%.3f kf_a=%lu kf_m=%lu vis=%.1f imu=%.1f resid=%.1f thresh=%.1f decision=%s\n",
++           kind, ta, tm, ida, idm, vis, imu, resid, mThreshDeg, decision);
++    fflush(stdout);
++    return accept;
++}
++
++} // namespace ORB_SLAM3
+diff --git a/src/LoopClosing.cc b/src/LoopClosing.cc
+index f38556a..1e39435 100644
+--- a/src/LoopClosing.cc
++++ b/src/LoopClosing.cc
+@@ -18,6 +18,7 @@
+ 
+ 
+ #include "LoopClosing.h"
++#include "HeadingPrior.h"
+ 
+ #include "Sim3Solver.h"
+ #include "Converter.h"
+@@ -111,6 +112,37 @@ void LoopClosing::Run()
+ 
+             bool bFindedRegion = NewDetectCommonRegions();
+ 
++            // Heading-consistency check (HeadingPrior.h) on an accepted
++            // merge or loop, before the map is touched. A refused one is
++            // reset exactly as a hypothesis that failed verification.
++            if(bFindedRegion && mbMergeDetected && !HeadingCheck("merge", mpMergeMatchedKF, mg2oMergeSlw))
++            {
++                mpMergeLastCurrentKF->SetErase();
++                mpMergeMatchedKF->SetErase();
++                mnMergeNumCoincidences = 0;
++                mvpMergeMatchedMPs.clear();
++                mvpMergeMPs.clear();
++                mnMergeNumNotFound = 0;
++                mbMergeDetected = false;
++            }
++            if(bFindedRegion && mbLoopDetected && !HeadingCheck("loop", mpLoopMatchedKF, mg2oLoopSlw))
++            {
++                mpLoopLastCurrentKF->SetErase();
++                mpLoopMatchedKF->SetErase();
++                mnLoopNumCoincidences = 0;
++                mvpLoopMatchedMPs.clear();
++                mvpLoopMPs.clear();
++                mnLoopNumNotFound = 0;
++                mbLoopDetected = false;
++            }
++            if(bFindedRegion && !mbMergeDetected && !mbLoopDetected)
++            {
++                // both refused: release the keyframe as NewDetectCommonRegions does on no match
++                mpCurrentKF->SetErase();
++                mpCurrentKF->mbCurrentPlaceRecognition = false;
++                bFindedRegion = false;
++            }
++
+ #ifdef REGISTER_TIMES
+             std::chrono::steady_clock::time_point time_EndPR = std::chrono::steady_clock::now();
+ 
+@@ -321,6 +353,14 @@ bool LoopClosing::CheckNewKeyFrames()
+     return(!mlpLoopKeyFrameQueue.empty());
+ }
+ 
++bool LoopClosing::HeadingCheck(const char *kind, KeyFrame *pMatchedKF, const g2o::Sim3 &gScw)
++{
++    // gScw places the current keyframe in the matched keyframe's map
++    Sophus::SE3f Tcw(gScw.rotation().cast<float>(), (gScw.translation() / gScw.scale()).cast<float>());
++    return HeadingPrior::Get().Check(kind, mpCurrentKF->mTimeStamp, mpCurrentKF->mnId, Tcw.inverse(),
++                                     pMatchedKF->mTimeStamp, pMatchedKF->mnId, pMatchedKF->GetPoseInverse());
++}
++
+ bool LoopClosing::NewDetectCommonRegions()
+ {
+     // To deactivate placerecognition. No loopclosing nor merging will be performed
+diff --git a/src/System.cc b/src/System.cc
+index 08633a1..5b9ba26 100644
+--- a/src/System.cc
++++ b/src/System.cc
+@@ -19,6 +19,7 @@
+ 
+ 
+ #include "System.h"
++#include "HeadingPrior.h"
+ #include "Converter.h"
+ #include <thread>
+ #include <pangolin/pangolin.h>
+@@ -98,6 +99,8 @@ System::System(const string &strVocFile, const string &strSettingsFile, const eS
+         }
+     }
+ 
++    HeadingPrior::Get().Configure(fsSettings);
++
+     node = fsSettings["loopClosing"];
+     bool activeLC = true;
+     if(!node.empty())
+diff --git a/src/Tracking.cc b/src/Tracking.cc
+index aaa7106..7e3601e 100644
+--- a/src/Tracking.cc
++++ b/src/Tracking.cc
+@@ -18,6 +18,7 @@
+ 
+ 
+ #include "Tracking.h"
++#include "HeadingPrior.h"
+ 
+ #include "ORBmatcher.h"
+ #include "FrameDrawer.h"
+@@ -51,6 +52,17 @@ Tracking::Tracking(System *pSys, ORBVocabulary* pVoc, FrameDrawer *pFrameDrawer,
+     // Load camera parameters from settings file
+     if(settings){
+         newParameterLoader(settings);
++        // IMU.fastInit is read only by ParseIMUParamFile, which the File.version
++        // "1.0" path above never calls, so the setting was silently ignored.
++        // Without it a stereo-inertial map is refused until the acceleration
++        // changes by 0.5 m/s^2 between frames, which a replay that starts
++        // mid-descent at constant speed never provides.
++        cv::FileStorage fsFast(strSettingPath, cv::FileStorage::READ);
++        cv::FileNode nFast = fsFast["IMU.fastInit"];
++        if(!nFast.empty())
++            mFastInit = static_cast<int>(nFast) != 0;
++        if(mFastInit)
++            cout << "Fast IMU initialization. Acceleration is not checked" << endl;
+     }
+     else{
+         cv::FileStorage fSettings(strSettingPath, cv::FileStorage::READ);
+@@ -3756,11 +3768,22 @@ bool Tracking::Relocalization()
+                 }
+ 
+ 
+-                // If the pose is supported by enough inliers stop ransacs and continue
++                // If the pose is supported by enough inliers stop ransacs and continue,
++                // unless its heading disagrees with the heading sensor (HeadingPrior.h);
++                // then this candidate is dropped and the others are tried
+                 if(nGood>=50)
+                 {
+-                    bMatch = true;
+-                    break;
++                    if(HeadingPrior::Get().Check("reloc", mCurrentFrame.mTimeStamp, mCurrentFrame.mnId, mCurrentFrame.GetPose().inverse(),
++                                                 vpCandidateKFs[i]->mTimeStamp, vpCandidateKFs[i]->mnId, vpCandidateKFs[i]->GetPoseInverse()))
++                    {
++                        bMatch = true;
++                        break;
++                    }
++                    if(!vbDiscarded[i])
++                    {
++                        vbDiscarded[i] = true;
++                        nCandidates--;
++                    }
+                 }
+             }
+         }
