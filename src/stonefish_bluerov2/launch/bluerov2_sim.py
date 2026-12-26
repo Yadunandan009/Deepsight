@@ -28,6 +28,18 @@ def generate_launch_description():
     )
     scenario = LaunchConfiguration('scenario')
 
+    # 2a0. Whether SLAM takes part in navigation. Off since 2026-12-26: in the
+    # recorded missions the fused estimate was no better than dead reckoning.
+    # Without the bridge nothing publishes ekf.yaml's pose0, so the filter is
+    # DVL + depth + IMU. slam:=true reproduces the paper's SLAM missions.
+    slam_arg = DeclareLaunchArgument(
+        'slam',
+        default_value='false',
+        description='Feed ORB-SLAM3 into the navigation filter (starts '
+                    'slam_pose_bridge). Needed to reproduce the paper runs.'
+    )
+    slam = LaunchConfiguration('slam')
+
     # 2a1. Reference for the SLAM->world alignment. See slam_pose_bridge below.
     dr_reference_arg = DeclareLaunchArgument(
         'dr_reference',
@@ -189,6 +201,7 @@ def generate_launch_description():
         executable='slam_pose_bridge.py',
         name='slam_pose_bridge',
         output='screen',
+        condition=IfCondition(slam),
         # ParameterValue, not the bare substitution: a PythonExpression is a
         # substitution object, and handing one straight to parameters= is what
         # silently voided the first a50 run.
@@ -394,6 +407,7 @@ def generate_launch_description():
         dvl_error_arg,
         dvl_seed_arg,
         dvl_max_alt_arg,
+        slam_arg,
         dr_reference_arg,
         adaptive_gate_arg,
         jump_policy_arg,

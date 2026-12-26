@@ -78,7 +78,7 @@ source install/setup.bash
 Then, each in its own terminal:
 
 ```bash
-ros2 launch stonefish_bluerov2 bluerov2_sim.py scenario:=bluerov2_turbine dvl_error:=a50 dvl_seed:=0 dr_reference:=true
+ros2 launch stonefish_bluerov2 bluerov2_sim.py scenario:=bluerov2_turbine dvl_error:=a50 dvl_seed:=0 slam:=true dr_reference:=true
 ```
 
 ```bash
@@ -95,6 +95,7 @@ bash record_run.sh <group> <seed>
 
 - `dvl_error:=a50` turns on the DVL's datasheet scale and misalignment errors; without it the DVL has white noise only.
 - `dvl_seed` picks which simulated DVL unit is flown.
+- `slam:=true` feeds ORB-SLAM3 into the navigation filter. It is off by default: in the recorded missions the fused estimate was no better than dead reckoning. The command above reproduces the SLAM missions.
 - `dr_reference:=true` runs the dead-reckoning filter that the SLAM bridge aligns to.
 - `record_run.sh` refuses to start if the running system does not match the group and seed named.
 

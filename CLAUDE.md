@@ -70,12 +70,14 @@ otherwise and the stale instruction repeatedly produced the wrong sequence.
 #                      is 'none' (white noise only) -- omitting this silently
 #                      produces a bag that is not part of the a50 arms.
 #    dvl_seed:=<int>   which simulated DVL unit. Fixed per arm.
+#    slam:=true          feed ORB-SLAM3 into the navigation filter. OFF by
+#                      default since 2026-12-26; required for SLAM arms.
 #    dr_reference:=true  run the SLAM-free reference filter and point the
 #                      SLAM alignment at it instead of at the primary filter.
 #                      Required: without it the alignment is fitted against
 #                      the filter it feeds and the result is unfalsifiable.
 ros2 launch stonefish_bluerov2 bluerov2_sim.py \
-    scenario:=bluerov2_turbine dvl_error:=a50 dvl_seed:=0 dr_reference:=true
+    scenario:=bluerov2_turbine dvl_error:=a50 dvl_seed:=0 slam:=true dr_reference:=true
 
 # 2. ORB-SLAM3 in Docker -- SLAM arms only. Also tees the container console
 #    (loop closures, Atlas events) to slam_atlas/orb_slam3_console_*.log,

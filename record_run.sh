@@ -134,6 +134,14 @@ if [ -z "$BAD" ] && [ -n "$SLAM_PUBS" ]; then
     BAD="arm=${ARM} expects SLAM, but nothing is publishing /bluerov2/map_points"
   fi
 fi
+# Since 2026-12-26 the launch leaves SLAM out of the filter unless slam:=true.
+# ORB-SLAM3 publishing is not enough: without the bridge a SLAM arm is silently
+# a dead-reckoning run.
+BRIDGE_PUBS="$(ros2 topic info /bluerov2/robot_pose_slam_ekf 2>/dev/null \
+               | awk '/Publisher count/{print $3}' || true)"
+if [ -z "$BAD" ] && [ "$ARM" != "dr" ] && [ "${BRIDGE_PUBS:-0}" -eq 0 ]; then
+  BAD="arm=${ARM} expects SLAM in the filter, but the SLAM bridge is not running. Relaunch with slam:=true"
+fi
 if [ -n "$BAD" ]; then
   echo "REFUSING TO RECORD: ${BAD}" >&2
   echo "Fix the arguments, or re-run with FORCE=1 to record anyway." >&2
