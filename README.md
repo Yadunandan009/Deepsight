@@ -14,6 +14,19 @@ In simulation, on one inspection lap:
 
 The full write-up is [`docs/paper/Revised manuscript (LaTeX version).md`](<docs/paper/Revised manuscript (LaTeX version).md>), with all figures. The LaTeX source is [`docs/paper/main.tex`](docs/paper/main.tex).
 
+## What a wrong face does to the reconstruction
+
+![The jacket rebuilt from sonar under four position sources](eval/figures/recon_3d.png)
+
+The jacket rebuilt from the vehicle's multibeam sonar in one mission, coloured by each point's distance to the CAD model. The sonar returns are the same in all four panels; only the position used to place them changes.
+
+| Position used | Reconstruction error (RMS) |
+|---|---|
+| (a) true position | 7 cm |
+| (b) dead reckoning | 9 cm |
+| (c) SLAM fused, through our earlier bridge | 1.8 m |
+| (d) SLAM trusted alone | 4.5 m |
+
 ## Layout
 
 | Path | What it holds |
